@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Squidley Flash Cards</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="./icons/logo.png">
+<link rel="apple-touch-icon" href="./icons/logo.png">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--page:#eef0f7;--bg:#fff;--card:#f3f4fa;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;
+--c0:#ef4444;--c1:#f97316;--c2:#f59e0b;--c3:#22c55e;--c4:#3b82f6;--c5:#6366f1;--c6:#a855f7}
+[data-theme=dark]{--page:#0b0b12;--bg:#11111b;--card:#1e1e2e;--text:#cdd6f4;--muted:#7f849c;--line:#313244;
+--c0:#f38ba8;--c1:#fab387;--c2:#f9e2af;--c3:#a6e3a1;--c4:#89b4fa;--c5:#b4befe;--c6:#cba6f7}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--page);color:var(--text);
+display:flex;justify-content:center;align-items:flex-start;padding:max(16px,env(safe-area-inset-top)) 12px 24px}
+.app{border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 36px rgba(0,0,0,.18)}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.5px;flex:1}
+h1 span:nth-child(7n+1){color:var(--c0)}h1 span:nth-child(7n+2){color:var(--c1)}h1 span:nth-child(7n+3){color:var(--c2)}
+h1 span:nth-child(7n+4){color:var(--c3)}h1 span:nth-child(7n+5){color:var(--c4)}h1 span:nth-child(7n+6){color:var(--c5)}
+h1 span:nth-child(7n){color:var(--c6)}
+.strip{display:flex;height:3px;margin:0 14px}.strip i{flex:1}
+.strip i:nth-child(1){background:var(--c0)}.strip i:nth-child(2){background:var(--c1)}.strip i:nth-child(3){background:var(--c2)}
+.strip i:nth-child(4){background:var(--c3)}.strip i:nth-child(5){background:var(--c4)}.strip i:nth-child(6){background:var(--c5)}
+.strip i:nth-child(7){background:var(--c6)}
+button,select{font:inherit;font-size:12px;font-weight:600;border:0;border-radius:9px;padding:7px 11px;cursor:pointer;
+background:var(--card);color:var(--text)}
+button:hover{filter:brightness(.94)}button:active{transform:scale(.97)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--c4);outline-offset:2px}
+.ghost{background:transparent;color:var(--muted)}
+.deckrow{display:flex;gap:6px;padding:10px 14px 0}.deckrow select{flex:1;min-width:0}
+.tabs{display:flex;gap:6px;padding:10px 14px 0}
+.tab{flex:1;text-align:center}.tab.on{background:var(--prim);color:var(--on)}.tab.on[data-m=study]{background:var(--c6)}
+.bar{height:8px;margin:12px 14px 0;border-radius:99px;background:var(--card);overflow:hidden}
+.bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--c0),var(--c1),var(--c2),var(--c3),var(--c4),var(--c5),var(--c6));
+background-size:400px 100%;transition:width .25s}
+.stats{display:flex;justify-content:space-between;padding:6px 16px 0;font-size:11px;color:var(--muted)}
+.stage{padding:10px 14px 0;perspective:1000px;position:relative}
+.card{position:relative;height:100%;min-height:190px;cursor:pointer}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.card.flip .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+padding:18px;border-radius:14px;background:var(--card);border:2px solid var(--ac,var(--c0));backface-visibility:hidden;
+font-size:clamp(18px,5vw,24px);line-height:1.35;overflow:auto;word-break:break-word}
+.face.back{transform:rotateY(180deg);background:color-mix(in srgb,var(--ac,var(--c0)) 12%,var(--card))}
+.face small{position:absolute;top:8px;left:10px;z-index:2;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--ac,var(--c0));background:var(--bg);padding:2px 8px;border-radius:99px;opacity:.92}
+.face img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;margin:4px 0}
+.face.has-img img{max-height:62%}
+.face.img-only{padding:0;overflow:hidden}
+.face.img-only img{width:100%;height:100%;margin:0;border-radius:12px}
+.zoomb{position:absolute;top:20px;right:26px;z-index:3;padding:3px 9px;font-size:10px;background:var(--bg);color:var(--muted);opacity:.92}
+#zoom{width:min(96vw,900px);padding:14px;text-align:center;font-size:22px}
+#zoom img{max-width:100%;max-height:78vh;display:block;margin:0 auto 8px;border-radius:10px}
+.nav{display:flex;gap:6px;padding:10px 14px 0}.nav button{flex:1}
+.nav .flipb{flex:2;background:var(--prim);color:var(--on)}
+.rate{display:none;gap:6px;padding:8px 14px 0}.rate.show{display:flex}
+.rate button{flex:1;color:#fff}.rate .again{background:var(--c0)}.rate .good{background:var(--c3);color:#111}
+.tools{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 14px}
+.tools button{flex:1 1 auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,12px);background:var(--text);color:var(--bg);
+padding:8px 14px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--text);width:min(92vw,360px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 8px;font-size:15px}
+dialog label{display:block;font-size:11px;color:var(--muted);margin:8px 0 3px}
+dialog textarea{width:100%;height:78px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);
+padding:8px;font:inherit;font-size:14px;resize:vertical}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.empty{color:var(--muted);font-size:14px}
+:root{--prim:var(--c1);--on:#fff}[data-theme=dark]{--on:#111}
+[data-accent=blue]{--prim:var(--c4)}[data-accent=pink]{--prim:#ec4899}[data-accent=yellow]{--prim:#facc15;--on:#111}
+body{display:block;overflow:hidden}
+.app{position:fixed;display:flex;flex-direction:column;resize:both;min-width:300px;min-height:470px;max-width:100vw;max-height:100vh;
+background:color-mix(in srgb,var(--bg) calc(var(--op,100)*1%),transparent);backdrop-filter:blur(8px)}
+.app>*{flex:none}.app>.stage{flex:1 1 auto;min-height:0}
+.app::after{content:"";position:absolute;right:3px;bottom:3px;width:14px;height:14px;pointer-events:none;opacity:.8;
+background:linear-gradient(135deg,transparent 52%,var(--muted) 52% 60%,transparent 60% 74%,var(--muted) 74% 82%,transparent 82%)}
+header{cursor:grab;touch-action:none;user-select:none}header:active{cursor:grabbing}
+#logo{width:30px;height:30px;border-radius:8px;object-fit:cover}
+#net{width:8px;height:8px;border-radius:50%}
+.dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;padding:8px 14px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line);cursor:pointer}.dots i.on{background:var(--prim);transform:scale(1.5)}
+.set{display:flex;gap:6px;align-items:center;padding:0 14px 12px;flex-wrap:wrap}.set input[type=range]{flex:1;min-width:70px;accent-color:var(--prim)}
+#zoom{width:min(96vw,980px);max-height:94vh;padding:12px}#zoom[open]{display:flex;flex-direction:column;gap:8px}
+#zoomBody{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:clamp(20px,4vw,34px);cursor:pointer;min-height:50vh;line-height:1.35}
+#zoomBody img{max-width:100%;max-height:72vh;object-fit:contain;margin:0}.zl{font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:8px}
+.zbar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#hid{max-height:80vh;overflow:auto}.hitem{display:block;width:100%;text-align:left;margin:4px 0}
+@media(max-width:520px){.app{resize:none;border-radius:0}}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <header id="head">
+    <img id="logo" src="./icons/logo.png" alt="" onerror="this.style.display='none'">
+    <h1 id="title" aria-label="Squidley Flash Cards"></h1>
+    <span id="net"></span><button id="inst" hidden>Install</button>
+    <button class="ghost" id="themeBtn" title="Switch light or dark">Dark</button>
+  </header>
+  <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="deckrow"><select id="deckSel" aria-label="Deck"></select><button id="newDeck" title="New deck">+ Deck</button></div>
+  <div class="tabs"><button class="tab on" data-m="browse" id="tabBrowse">Browse</button><button class="tab" data-m="study" id="tabStudy">Study</button></div>
+  <div class="bar"><b id="fill"></b></div>
+  <div class="stats"><span id="stL"></span><span id="stR"></span></div>
+  <div class="stage"><button class="zoomb" id="zoomBtn" title="Zoom (Z)">Zoom</button><div class="card" id="card" tabindex="0" role="button" aria-label="Flip card">
+    <div class="inner"><div class="face front" id="front"></div><div class="face back" id="back"></div></div></div></div>
+  <div class="dots" id="dots"></div>
+  <div class="rate" id="rate"><button class="again" id="again">Again (1)</button><button class="good" id="good">Got it (2)</button></div>
+  <div class="nav"><button id="prev" aria-label="Previous card">‹ Prev</button><button class="flipb" id="flip">Flip</button><button id="next" aria-label="Next card">Next ›</button></div>
+  <div class="tools">
+    <button id="add">+ Card</button><button id="edit">Edit</button><button id="del">Delete</button><button id="hideBtn">Hide</button>
+    <button id="hidBtn">Hidden (0)</button><button id="shuffle">Shuffle</button><button id="imp">Import</button><button id="exp">Export</button>
+    <button id="csv">CSV</button><button id="gal">Gallery</button><button id="delDeck">Delete deck</button>
+  </div>
+  <div class="set"><select id="accent" aria-label="Accent colour"><option value="default">Orange</option><option value="blue">Blue</option><option value="pink">Pink</option><option value="yellow">Yellow</option></select>
+    <input type="range" id="op" min="40" max="100" aria-label="Transparency"><button id="snd">Sound: on</button></div>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle">Card</h2>
+  <label for="ef">Front</label><textarea id="ef"></textarea>
+  <label for="eb">Back</label><textarea id="eb"></textarea>
+  <label>Tip: use ![alt](image-url) to show a picture.</label>
+  <div class="acts"><button id="dCancel">Cancel</button><button id="dSave" style="background:var(--c3);color:#111">Save</button></div>
+</dialog>
+<dialog id="zoom"><div id="zoomBody"></div><div class="zbar"><button id="zPrev">‹ Prev</button><button id="zFlip">Flip</button><button id="zNext">Next ›</button><button id="zHide">Hide</button><button id="zoomClose">Close</button></div></dialog>
+<dialog id="hid"><h2>Hidden cards</h2><div id="hidList"></div><div class="acts"><button id="unhideAll">Unhide all</button><button id="hidClose">Close</button></div></dialog>
+<input type="file" id="file" accept=".txt,.csv,.tsv,.json,.xlsx,.xls,image/*" multiple hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id), ROOT = document.documentElement, app = $('app');
+const KEY = 'squidley_flash_v2', DAY = 864e5, GAPS = [1, 2, 4, 8, 16], IMGRE = /!\[[^\]]*\]\([^)]+\)/g;
+let S = { decks: [], cur: '', theme: '', win: null }, idx = 0, mode = 'browse', flipped = false;
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} };
+$('title').innerHTML = [...'SQUIDLEY FLASH CARDS'].map(c => c === ' ' ? ' ' : `<span>${c}</span>`).join('');
+
+// ---- storage (IndexedDB so picture cards fit; localStorage as a fallback) ----
+let dbp = null;
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('squidley_flash', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const save = () => { clearTimeout(save.t); save.t = setTimeout(async () => {
+  try { dbp = dbp || idb(); const db = await dbp; db.transaction('kv', 'readwrite').objectStore('kv').put(JSON.stringify(S), 'S'); }
+  catch (e) { ls(KEY, JSON.stringify(S)); } }, 150); };
+const load = async () => {
+  try { dbp = idb(); const db = await dbp;
+    const v = await new Promise(r => { const q = db.transaction('kv').objectStore('kv').get('S'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); });
+    if (v) { Object.assign(S, JSON.parse(v)); return; } } catch (e) {}
+  try { Object.assign(S, JSON.parse(ls(KEY)) || {}); } catch (e) {}
+};
+const uid = () => Math.random().toString(36).slice(2, 9);
+const deck = () => S.decks.find(d => d.id === S.cur);
+const mk = (f, b, h) => ({ f, b, box: 0, due: 0, h: h ? 1 : 0 });
+const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2000); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const md = s => esc(s).replace(/!\[([^\]]*)\]\((https?:[^)\s]+|data:image[^)\s]+)\)/g, '<img alt="$1" src="$2">').replace(/\n/g, '<br>');
+
+// ---- sound, accent colour, transparency ----
+let sound = ls('fc_sound') !== '0', ac;
+const beep = f => { if (!sound) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.value = .05; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .07); } catch (e) {} };
+const setSound = on => { sound = on; ls('fc_sound', on ? '1' : '0'); $('snd').textContent = 'Sound: ' + (on ? 'on' : 'off'); };
+const setAccent = v => { ROOT.dataset.accent = v; ls('fc_accent', v); $('accent').value = v; };
+const setOp = v => { app.style.setProperty('--op', v); ls('fc_op', v); $('op').value = v; };
+function theme(t) { S.theme = t; ROOT.dataset.theme = t; $('themeBtn').textContent = t === 'dark' ? 'Light' : 'Dark'; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#11111b' : '#ffffff'; save(); }
+
+// ---- drag the box by its header, resize from the corner grip ----
+function placeWin() {
+  const w = S.win || {}, W = Math.min(w.w || 420, innerWidth), H = Math.min(w.h || 700, innerHeight - 8);
+  app.style.width = W + 'px'; app.style.height = H + 'px';
+  app.style.left = Math.max(0, Math.min(w.x ?? (innerWidth - W) / 2, innerWidth - W)) + 'px';
+  app.style.top = Math.max(0, Math.min(w.y ?? 8, innerHeight - H)) + 'px';
+}
+const saveWin = () => { S.win = { x: app.offsetLeft, y: app.offsetTop, w: app.offsetWidth, h: app.offsetHeight }; save(); };
+let drag = null; const head = $('head');
+head.addEventListener('pointerdown', e => { if (e.target.closest('button,select,input')) return; drag = { dx: e.clientX - app.offsetLeft, dy: e.clientY - app.offsetTop }; head.setPointerCapture(e.pointerId); });
+head.addEventListener('pointermove', e => { if (!drag) return;
+  app.style.left = Math.max(60 - app.offsetWidth, Math.min(e.clientX - drag.dx, innerWidth - 60)) + 'px';
+  app.style.top = Math.max(0, Math.min(e.clientY - drag.dy, innerHeight - 40)) + 'px'; });
+head.addEventListener('pointerup', () => { if (drag) { drag = null; saveWin(); } });
+new ResizeObserver(() => { clearTimeout(saveWin.t); saveWin.t = setTimeout(saveWin, 400); }).observe(app);
+addEventListener('resize', placeWin);
+
+// ---- bring decks over from the old app ----
+function migrate(done) {
+  if (S.decks.length || !window.indexedDB) return done();
+  let r; try { r = indexedDB.open('FlashcardDB'); } catch (e) { return done(); }
+  r.onerror = r.onblocked = () => done();
+  r.onsuccess = () => { const db = r.result;
+    if (!db.objectStoreNames.contains('decks')) { db.close(); return done(); }
+    const q = db.transaction('decks').objectStore('decks').getAll();
+    q.onsuccess = () => { (q.result || []).forEach(d => S.decks.push({ id: uid(), name: d.name || 'Imported deck', cards: (d.cards || []).map(c => mk(c.front || '', c.back || '', c.hidden)) }));
+      if (S.decks.length) { S.cur = S.decks[0].id; save(); toast('Moved ' + S.decks.length + ' deck(s) from the old app'); } db.close(); done(); };
+    q.onerror = () => done(); };
+}
+
+// ---- which cards are shown ----
+function queue() {
+  const d = deck(); if (!d) return [];
+  const now = Date.now();
+  return d.cards.map((c, i) => i).filter(i => !d.cards[i].h && (mode === 'browse' || d.cards[i].due <= now));
+}
+function face(el, label, t) {
+  const has = IMGRE.test(t); IMGRE.lastIndex = 0;
+  const only = has && !t.replace(IMGRE, '').trim();
+  el.classList.toggle('img-only', only); el.classList.toggle('has-img', has && !only);
+  el.innerHTML = `<small>${label}</small>${md(t) || '<span class="empty">(empty)</span>'}`;
+}
+function render() {
+  const d = deck(), q = queue();
+  $('deckSel').innerHTML = S.decks.map(x => `<option value="${x.id}"${x.id === S.cur ? ' selected' : ''}>${esc(x.name)} (${x.cards.length})</option>`).join('');
+  if (idx >= q.length) idx = Math.max(0, q.length - 1);
+  const ci = q[idx], c = d && d.cards[ci];
+  $('card').style.setProperty('--ac', `var(--c${(ci || 0) % 7})`);
+  if (!c) {
+    $('front').className = 'face front'; $('back').className = 'face back';
+    $('front').innerHTML = `<span class="empty">${!d ? 'Create a deck to begin' : mode === 'study' ? 'All caught up. Nothing is due.' : 'Nothing to show. Add a card, or check Hidden.'}</span>`; $('back').innerHTML = '';
+  } else { face($('front'), 'FRONT', c.f); face($('back'), 'BACK', c.b); }
+  $('card').classList.toggle('flip', flipped && !!c);
+  const live = d ? d.cards.filter(x => !x.h) : [], known = live.filter(x => x.box >= 3).length, hid = d ? d.cards.length - live.length : 0;
+  $('fill').style.width = (mode === 'study' ? (live.length ? known / live.length : 0) : (q.length ? (idx + 1) / q.length : 0)) * 100 + '%';
+  $('stL').textContent = mode === 'study' ? `Due ${q.length}` : (q.length ? `Card ${idx + 1} of ${q.length}` : 'No cards');
+  $('stR').textContent = live.length ? `Learned ${known}/${live.length}` : '';
+  $('hidBtn').textContent = `Hidden (${hid})`;
+  $('rate').classList.toggle('show', mode === 'study' && !!c && flipped);
+  $('tabBrowse').classList.toggle('on', mode === 'browse'); $('tabStudy').classList.toggle('on', mode === 'study');
+  const n = q.length, s = Math.max(0, Math.min(idx - 10, n - 20)), e = Math.min(n, s + 20); let h = '';
+  if (n > 1) for (let i = s; i < e; i++) h += `<i data-i="${i}" class="${i === idx ? 'on' : ''}"></i>`;
+  $('dots').innerHTML = h;
+  if ($('zoom').open) zoomRender();
+}
+const flip = () => { if (queue().length) { flipped = !flipped; beep(660); render(); } };
+const go = n => { const q = queue(); if (!q.length) return; idx = (idx + n + q.length) % q.length; flipped = false; beep(520); render(); };
+
+// ---- study rating ----
+function rate(good) {
+  const d = deck(), q = queue(); if (!q.length) return;
+  const c = d.cards[q[idx]];
+  c.box = good ? Math.min(4, c.box + 1) : 0; c.due = good ? Date.now() + GAPS[c.box] * DAY : Date.now();
+  if (!good) d.cards.push(d.cards.splice(q[idx], 1)[0]);
+  flipped = false; save(); render(); toast(good ? 'Nice. See it again in ' + GAPS[c.box] + ' day(s)' : 'No problem, again soon');
+}
+
+// ---- zoom (big view you can flip and step through) ----
+function zoomRender() {
+  const q = queue(), d = deck(), c = d && d.cards[q[idx]];
+  if (!c) return $('zoom').close();
+  $('zoomBody').innerHTML = `<small class="zl">${flipped ? 'BACK' : 'FRONT'} · ${idx + 1} / ${q.length}</small>${md(flipped ? c.b : c.f) || '<span class="empty">(empty)</span>'}`;
+}
+function openZoom() { if (queue().length) { zoomRender(); $('zoom').showModal(); } }
+$('zoomBody').onclick = flip; $('zFlip').onclick = flip; $('zPrev').onclick = () => go(-1); $('zNext').onclick = () => go(1);
+$('zHide').onclick = () => hideCard(); $('zoomClose').onclick = () => $('zoom').close();
+$('zoomBtn').onclick = e => { e.stopPropagation(); openZoom(); };
+
+// ---- hide / unhide ----
+function hideCard() { const d = deck(), q = queue(); if (!q.length) return; d.cards[q[idx]].h = 1; flipped = false; save(); render(); toast('Card hidden. Find it under Hidden'); }
+function showHidden() {
+  const d = deck(), hs = d ? d.cards.map((c, i) => [c, i]).filter(([c]) => c.h) : [];
+  $('hidList').innerHTML = hs.length ? hs.map(([c, i]) => `<button class="hitem" data-i="${i}">${esc((c.f || c.b).replace(IMGRE, '[picture]')).slice(0, 80) || '(empty)'}</button>`).join('') : '<p class="empty">No hidden cards.</p>';
+  $('hid').showModal();
+}
+$('hidBtn').onclick = showHidden; $('hidClose').onclick = () => $('hid').close();
+$('hidList').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; deck().cards[+b.dataset.i].h = 0; save(); render(); showHidden(); };
+$('unhideAll').onclick = () => { const d = deck(); if (d) d.cards.forEach(c => c.h = 0); save(); render(); $('hid').close(); toast('All cards visible'); };
+$('hideBtn').onclick = hideCard;
+
+// ---- add / edit / delete ----
+let editing = -1;
+function openEditor(isNew) {
+  const d = deck(); if (!d) return toast('Make a deck first');
+  const q = queue(); editing = isNew ? -1 : q[idx];
+  if (!isNew && editing === undefined) return toast('No card to edit');
+  $('dlgTitle').textContent = isNew ? 'New card' : 'Edit card';
+  $('ef').value = isNew ? '' : d.cards[editing].f; $('eb').value = isNew ? '' : d.cards[editing].b;
+  $('dlg').showModal(); $('ef').focus();
+}
+$('dSave').onclick = () => {
+  const d = deck(), f = $('ef').value.trim(), b = $('eb').value.trim();
+  if (!f && !b) return toast('Write something first');
+  if (editing < 0) { d.cards.push(mk(f, b)); mode = 'browse'; idx = queue().length - 1; } else { d.cards[editing].f = f; d.cards[editing].b = b; }
+  flipped = false; save(); $('dlg').close(); render();
+};
+$('dCancel').onclick = () => $('dlg').close();
+$('del').onclick = () => { const d = deck(), q = queue(); if (!q.length) return; d.cards.splice(q[idx], 1); save(); render(); toast('Card deleted'); };
+
+// ---- decks ----
+function newDeck(name, cards) {
+  name = name || prompt('Name for the new deck:'); if (!name) return null;
+  const x = { id: uid(), name: name.trim(), cards: cards || [] };
+  S.decks.push(x); S.cur = x.id; idx = 0; flipped = false; save(); render(); return x;
+}
+$('deckSel').onchange = e => { S.cur = e.target.value; idx = 0; flipped = false; save(); render(); };
+$('newDeck').onclick = () => newDeck();
+$('delDeck').onclick = () => { const d = deck(); if (!d || !confirm(`Delete the deck "${d.name}" and its ${d.cards.length} cards?`)) return;
+  S.decks = S.decks.filter(x => x !== d); S.cur = S.decks[0] ? S.decks[0].id : ''; idx = 0; save(); render(); toast('Deck deleted'); };
+$('shuffle').onclick = () => { const d = deck(); if (!d) return;
+  for (let i = d.cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d.cards[i], d.cards[j]] = [d.cards[j], d.cards[i]]; }
+  idx = 0; flipped = false; save(); render(); toast('Shuffled'); };
+$('gal').onclick = () => { const d = deck(); if (!d) return;
+  ls('squidley_blue_temp', JSON.stringify({ name: d.name, cards: d.cards.map(c => ({ front: c.f, back: c.b, hidden: !!c.h })) }));
+  window.open('./blue-platform.html', '_blank'); };
+
+// ---- import: text, csv, json, Excel, and pictures (front/back pairs) ----
+const readURL = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+const shrink = url => new Promise(r => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); r(c.toDataURL('image/jpeg', .86)); }; im.onerror = () => r(url); im.src = url; });
+const pic = async f => f ? `![](${await shrink(await readURL(f))})` : '';
+async function imagePairs(files) {
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const side = n => /(^|[-_ ])back([-_ .]|$)/i.test(n) ? 'b' : 'f';
+  const key = n => n.replace(/\.[^.]+$/, '').toLowerCase().replace(/(^|[-_ ])(front|back)(?=[-_ ]|$)/g, '').replace(/[-_ ]+$/, '') || n;
+  const cards = [];
+  if (files.some(f => /(front|back)/i.test(f.name))) {
+    const map = new Map();
+    files.forEach(f => { const k = key(f.name), o = map.get(k) || {}; o[side(f.name)] = f; map.set(k, o); });
+    for (const o of map.values()) cards.push(mk(await pic(o.f), await pic(o.b)));
+  } else for (let i = 0; i < files.length; i += 2) cards.push(mk(await pic(files[i]), await pic(files[i + 1])));
+  return cards;
+}
+$('imp').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  let cards = [], name = '';
+  try {
+    if (files.every(f => f.type.startsWith('image/'))) { toast('Reading pictures…'); cards = await imagePairs(files); name = 'Pictures'; }
+    else {
+      const f = files[0]; name = f.name.replace(/\.[^.]+$/, '');
+      if (/\.xlsx?$/i.test(f.name)) {
+        if (!window.XLSX) return toast('Excel reader not loaded. Are you offline?');
+        const wb = XLSX.read(await f.arrayBuffer());
+        cards = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }).map(r => mk(String(r[0] ?? '').trim(), String(r[1] ?? '').trim()));
+      } else {
+        const text = await f.text();
+        if (/\.json$/i.test(f.name) || /^\s*[\[{]/.test(text)) {
+          let j = JSON.parse(text); j = Array.isArray(j) ? j : (j.cards || (j.decks && j.decks[0] && j.decks[0].cards) || []);
+          cards = j.map(c => Array.isArray(c) ? mk(c[0], c[1]) : mk(c.front ?? c.f ?? '', c.back ?? c.b ?? '', c.hidden));
+        } else {
+          const lines = text.split(/\r?\n/).filter(l => l.trim()), dl = ['\t', ';', '|', ','].find(x => (lines[0] || '').includes(x)) || ',';
+          cards = lines.map(l => { const k = l.indexOf(dl); return k < 0 ? mk(l.trim(), '') : mk(l.slice(0, k).trim(), l.slice(k + 1).trim()); });
+        }
+      }
+    }
+  } catch (err) { return toast('Could not read that file'); }
+  cards = cards.filter(c => c.f || c.b); if (!cards.length) return toast('No cards found');
+  newDeck(name, cards); toast(`Imported ${cards.length} cards`);
+};
+const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+$('exp').onclick = () => { const d = deck(); if (!d) return;
+  download(new Blob([JSON.stringify({ name: d.name, cards: d.cards.map(c => ({ front: c.f, back: c.b, hidden: !!c.h })) }, null, 2)], { type: 'application/json' }), d.name + '.json'); toast('Deck exported'); };
+$('csv').onclick = () => { const d = deck(); if (!d) return; const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  download(new Blob(['\ufeff' + d.cards.map(c => q(c.f) + ',' + q(c.b)).join('\n')], { type: 'text/csv' }), d.name + '.csv'); toast('CSV saved'); };
+
+// ---- controls, keyboard, swipe ----
+$('themeBtn').onclick = () => theme(S.theme === 'dark' ? 'light' : 'dark');
+$('accent').onchange = e => setAccent(e.target.value); $('op').oninput = e => setOp(e.target.value); $('snd').onclick = () => setSound(!sound);
+$('card').onclick = flip; $('flip').onclick = flip; $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
+$('add').onclick = () => openEditor(true); $('edit').onclick = () => openEditor(false);
+$('again').onclick = () => rate(false); $('good').onclick = () => rate(true);
+$('dots').onclick = e => { const i = e.target.dataset.i; if (i !== undefined) { idx = +i; flipped = false; render(); } };
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { mode = t.dataset.m; idx = 0; flipped = false; render(); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('textarea,input,select') || $('dlg').open || $('hid').open) return;
+  const k = e.key, z = $('zoom').open;
+  if (k === 'ArrowRight') go(1); else if (k === 'ArrowLeft') go(-1);
+  else if (k === ' ' || k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); flip(); }
+  else if (k === 'h' || k === 'H') hideCard();
+  else if (k === 'z' || k === 'Z') z ? $('zoom').close() : openZoom();
+  else if (z) return;
+  else if (k === 'n' || k === 'N') openEditor(true); else if (k === 'e' || k === 'E') openEditor(false);
+  else if (mode === 'study' && flipped && k === '1') rate(false); else if (mode === 'study' && flipped && k === '2') rate(true);
+});
+let sx = 0, sy = 0;
+$('card').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+$('card').addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); e.preventDefault(); } });
+let ip; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ip = e; $('inst').hidden = false; });
+$('inst').onclick = () => { if (ip) ip.prompt(); $('inst').hidden = true; };
+const net = () => { $('net').style.background = navigator.onLine ? 'var(--c3)' : 'var(--c0)'; $('net').title = navigator.onLine ? 'Online' : 'Offline'; };
+addEventListener('online', net); addEventListener('offline', net); net();
+
+// ---- start ----
+(async () => {
+  await load();
+  theme(S.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  setAccent(ls('fc_accent') || 'default'); setOp(ls('fc_op') || '100'); setSound(sound); placeWin();
+  migrate(() => {
+    if (!S.decks.length) { S.decks.push({ id: uid(), name: 'My first deck', cards: [mk('Tap the card to flip it', 'Good. Now use Next, or switch to Study'), mk('What is 7 x 8?', '56')] }); S.cur = S.decks[0].id; save(); }
+    if (!deck()) S.cur = S.decks[0].id;
+    render();
+  });
+})();
+})();
+</script>
+</body>
+</html>
