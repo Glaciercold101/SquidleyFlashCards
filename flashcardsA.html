@@ -92,6 +92,21 @@ header{cursor:grab;touch-action:none;user-select:none}header:active{cursor:grabb
 .zbar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 #hid{max-height:80vh;overflow:auto}.hitem{display:block;width:100%;text-align:left;margin:4px 0}
 @media(max-width:520px){.app{resize:none;border-radius:0}}
+[data-theme=glass]{color-scheme:dark;--page:linear-gradient(135deg,#1e3a8a 0%,#6d28d9 40%,#db2777 75%,#f59e0b 100%);
+--bg:rgba(20,20,40,.38);--card:rgba(255,255,255,.14);--text:#fff;--muted:rgba(255,255,255,.74);--line:rgba(255,255,255,.26);
+--c0:#fda4af;--c1:#fdba74;--c2:#fde68a;--c3:#86efac;--c4:#93c5fd;--c5:#c4b5fd;--c6:#f0abfc;--on:#111}
+[data-theme=glass] .app{backdrop-filter:blur(16px) saturate(1.4);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+[data-theme=glass] dialog{background:#1b1b2e;color:#fff}[data-theme=glass] .rate button{color:#111}
+body{background-attachment:fixed}
+.stage,#zoomBody{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.card{will-change:transform}
+.app.focus .strip,.app.focus .deckrow,.app.focus .tabs,.app.focus .tools,.app.focus .set,.app.focus .dots,
+.app.focus header h1,.app.focus #logo,.app.focus #net,.app.focus #inst,.app.focus #themeBtn{display:none}
+.app.focus header{justify-content:flex-end;min-height:38px}
+.app.focus #focusBtn{background:var(--card);color:var(--text)}
+.app.focus .face{font-size:clamp(22px,6vw,36px)}
+.app.focus .bar{margin-top:4px}.app.focus .stage{padding-top:12px}
+.app.focus .nav{padding-bottom:14px}
 </style>
 </head>
 <body>
@@ -100,6 +115,7 @@ header{cursor:grab;touch-action:none;user-select:none}header:active{cursor:grabb
     <img id="logo" src="./icons/logo.png" alt="" onerror="this.style.display='none'">
     <h1 id="title" aria-label="Squidley Flash Cards"></h1>
     <span id="net"></span><button id="inst" hidden>Install</button>
+    <button class="ghost" id="focusBtn" title="Focus mode (F)">Focus</button>
     <button class="ghost" id="themeBtn" title="Switch light or dark">Dark</button>
   </header>
   <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -167,7 +183,14 @@ const beep = f => { if (!sound) return; try { ac = ac || new (window.AudioContex
 const setSound = on => { sound = on; ls('fc_sound', on ? '1' : '0'); $('snd').textContent = 'Sound: ' + (on ? 'on' : 'off'); };
 const setAccent = v => { ROOT.dataset.accent = v; ls('fc_accent', v); $('accent').value = v; };
 const setOp = v => { app.style.setProperty('--op', v); ls('fc_op', v); $('op').value = v; };
-function theme(t) { S.theme = t; ROOT.dataset.theme = t; $('themeBtn').textContent = t === 'dark' ? 'Light' : 'Dark'; document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#11111b' : '#ffffff'; save(); }
+const THEMES = ['light', 'dark', 'glass'];
+function theme(t) {
+  if (!THEMES.includes(t)) t = 'light';
+  S.theme = t; ROOT.dataset.theme = t;
+  const next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
+  $('themeBtn').textContent = { light: 'Light', dark: 'Dark', glass: 'Glass' }[next];
+  document.querySelector('meta[name=theme-color]').content = { light: '#ffffff', dark: '#11111b', glass: '#4c1d95' }[t]; save();
+}
 
 // ---- drag the box by its header, resize from the corner grip ----
 function placeWin() {
@@ -356,7 +379,7 @@ $('csv').onclick = () => { const d = deck(); if (!d) return; const q = s => '"' 
   download(new Blob(['\ufeff' + d.cards.map(c => q(c.f) + ',' + q(c.b)).join('\n')], { type: 'text/csv' }), d.name + '.csv'); toast('CSV saved'); };
 
 // ---- controls, keyboard, swipe ----
-$('themeBtn').onclick = () => theme(S.theme === 'dark' ? 'light' : 'dark');
+$('themeBtn').onclick = () => theme(THEMES[(THEMES.indexOf(S.theme) + 1) % THEMES.length]);
 $('accent').onchange = e => setAccent(e.target.value); $('op').oninput = e => setOp(e.target.value); $('snd').onclick = () => setSound(!sound);
 $('card').onclick = flip; $('flip').onclick = flip; $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
 $('add').onclick = () => openEditor(true); $('edit').onclick = () => openEditor(false);
@@ -371,23 +394,59 @@ document.addEventListener('keydown', e => {
   else if (k === 'h' || k === 'H') hideCard();
   else if (k === 'z' || k === 'Z') z ? $('zoom').close() : openZoom();
   else if (z) return;
+  else if (k === 'f' || k === 'F') setFocus(!inFocus());
+  else if (k === 'Escape' && inFocus()) setFocus(false);
   else if (k === 'n' || k === 'N') openEditor(true); else if (k === 'e' || k === 'E') openEditor(false);
   else if (mode === 'study' && flipped && k === '1') rate(false); else if (mode === 'study' && flipped && k === '2') rate(true);
 });
-let sx = 0, sy = 0;
-$('card').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-$('card').addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? 1 : -1); e.preventDefault(); } });
+let quiet = 0;
+document.addEventListener('click', e => { if (Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
+function swipe(zone, el, canRate) {
+  let sw = null;
+  const reset = () => { el.style.transition = 'transform .2s ease-out'; el.style.transform = ''; };
+  zone.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || e.target.closest('button,select,input')) return;
+    sw = { x: e.clientX, y: e.clientY, dx: 0, lock: null, t: Date.now() }; });
+  zone.addEventListener('pointermove', e => {
+    if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+    if (!sw.lock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) sw.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (sw.lock !== 'x') return;
+    sw.dx = dx; el.style.transition = 'none'; el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; });
+  zone.addEventListener('pointercancel', () => { if (sw && sw.lock === 'x') reset(); sw = null; });
+  zone.addEventListener('pointerup', () => {
+    if (!sw) return; const { dx, lock, t } = sw; sw = null; if (lock !== 'x') return;
+    quiet = Date.now() + 350;
+    const fast = Math.abs(dx) / Math.max(1, Date.now() - t) > .5;
+    if (Math.abs(dx) < 70 && !(fast && Math.abs(dx) > 30)) return reset();
+    const dir = dx < 0 ? -1 : 1, W = innerWidth;
+    el.style.transition = 'transform .16s ease-in'; el.style.transform = `translateX(${dir * W}px) rotate(${dir * 12}deg)`;
+    setTimeout(() => {
+      if (canRate && mode === 'study' && flipped && queue().length) rate(dir > 0); else go(dir < 0 ? 1 : -1);
+      el.style.transition = 'none'; el.style.transform = `translateX(${-dir * W * .5}px)`; el.getBoundingClientRect();
+      el.style.transition = 'transform .22s ease-out'; el.style.transform = '';
+    }, 150);
+  });
+}
+swipe(document.querySelector('.stage'), $('card'), true); swipe($('zoomBody'), $('zoomBody'), false);
 let ip; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ip = e; $('inst').hidden = false; });
 $('inst').onclick = () => { if (ip) ip.prompt(); $('inst').hidden = true; };
 const net = () => { $('net').style.background = navigator.onLine ? 'var(--c3)' : 'var(--c0)'; $('net').title = navigator.onLine ? 'Online' : 'Offline'; };
 addEventListener('online', net); addEventListener('offline', net); net();
 
+// ---- focus mode: just the card, hide the menus ----
+function setFocus(on, quiet) {
+  app.classList.toggle('focus', on); $('focusBtn').textContent = on ? 'Exit focus' : 'Focus'; ls('fc_focus', on ? '1' : '0');
+  if (on && !quiet) toast('Focus mode. Press F or Esc to leave');
+}
+const inFocus = () => app.classList.contains('focus');
+$('focusBtn').onclick = () => setFocus(!inFocus());
+
 // ---- start ----
 (async () => {
   await load();
   theme(S.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  if (ls('fc_focus') === '1') setFocus(true, true);
   setAccent(ls('fc_accent') || 'default'); setOp(ls('fc_op') || '100'); setSound(sound); placeWin();
+  if ('ontouchstart' in window && !ls('fc_swipe')) { ls('fc_swipe', '1'); setTimeout(() => toast('Swipe the card left or right to change cards'), 800); }
   migrate(() => {
     if (!S.decks.length) { S.decks.push({ id: uid(), name: 'My first deck', cards: [mk('Tap the card to flip it', 'Good. Now use Next, or switch to Study'), mk('What is 7 x 8?', '56')] }); S.cur = S.decks[0].id; save(); }
     if (!deck()) S.cur = S.decks[0].id;
