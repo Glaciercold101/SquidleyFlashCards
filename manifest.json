@@ -1,36 +1,38 @@
 {
-  "background_color": "#0c0a08",
+  "name": "Squidley Flash Cards",
+  "short_name": "Squidley",
   "description": "Squidley Flash Cards - Learn fast with colorful flashcards",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef0f7",
+  "theme_color": "#ff7a18",
   "icons": [
     {
-      "purpose": "any maskable",
-      "sizes": "192x192",
-      "src": "./icons/icon-192.png",
-      "type": "image/png"
-    },
-    {
-      "purpose": "any maskable",
-      "sizes": "512x512",
-      "src": "./icons/icon-512.png",
-      "type": "image/png"
-    },
-    {
-      "purpose": "any",
-      "sizes": "180x180",
-      "src": "./icons/apple-touch-icon.png",
-      "type": "image/png"
-    },
-    {
-      "purpose": "any",
-      "sizes": "256x256",
       "src": "./icons/logo.png",
-      "type": "image/png"
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/logo.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
-  ],
-  "name": "Squidley Flash Cards",
-  "orientation": "any",
-  "short_name": "Squidley",
-  "start_url": "./index.html",
-  "theme_color": "#ff7a18"
+  ]
 }

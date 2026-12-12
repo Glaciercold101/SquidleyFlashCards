@@ -1,18 +1,28 @@
-const CACHE_NAME = 'flashcard-pwa-v2';
+// Squidley Flash Cards - service worker
+// v3: relative paths so it works in a GitHub Pages sub-folder
+// (old v2 used '/index.html' etc - that meant domain root, not the app folder,
+//  so cache.addAll 404'd and the SW never installed)
+const CACHE_NAME = 'flashcard-pwa-v3';
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-512-maskable.png',
-  '/icons/apple-touch-icon.png'
+  './',
+  './index.html',
+  './blue-platform.html',
+  './manifest.json',
+  './version.json',
+  './icons/logo.png',
+  './icons/watermark.png',
+  './icons/watermark.jpg'
 ];
 
-// Install - cache core assets
+// Install - cache core assets. One missing file must NOT kill install,
+// so cache each file individually instead of cache.addAll(ASSETS).
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      for (const url of ASSETS) {
+        try { await cache.add(url); } catch (err) { /* keep going - missing icon must not break SW */ }
+      }
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -25,25 +35,25 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Fetch strategy:
-// - For CDN (xlsx, unsplash): stale-while-revalidate
-// - For own assets: cache-first, fallback to network
-// - For navigation: network-first, fallback to cache
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Only handle GET
-  if (req.method !== 'GET') return;
-
-  // Navigation requests (SPA)
-  if (req.mode === 'navigate') {
+  // version.json + HTML: network-first, never serve stale version.
+  // Old SW was cache-first for these, so an updated app online
+  // still showed the old cached index.html / old version forever.
+  const isVersion = url.pathname.endsWith('/version.json') || url.pathname.endsWith('version.json');
+  const isHtml = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
+  if (isVersion || isHtml) {
     e.respondWith(
       fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put(req, copy));
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(req, copy));
+        }
         return res;
-      }).catch(() => caches.match('/index.html').then(r => r || caches.match('/')))
+      }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
     );
     return;
   }
@@ -53,24 +63,24 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       caches.match(req).then(cached => {
         const fetchPromise = fetch(req).then(netRes => {
-          if (netRes.ok) {
+          if (netRes && netRes.ok) {
             const clone = netRes.clone();
             caches.open(CACHE_NAME).then(c => c.put(req, clone));
           }
           return netRes;
-        }).catch(()=> cached);
+        }).catch(() => cached);
         return cached || fetchPromise;
       })
     );
     return;
   }
 
-  // Same-origin assets
+  // Same-origin images / icons / other assets: cache-first, fill cache on miss
   e.respondWith(
     caches.match(req).then(cached => {
       if (cached) return cached;
       return fetch(req).then(netRes => {
-        if (netRes.ok && netRes.type === 'basic') {
+        if (netRes && netRes.ok && netRes.type === 'basic') {
           const clone = netRes.clone();
           caches.open(CACHE_NAME).then(c => c.put(req, clone));
         }

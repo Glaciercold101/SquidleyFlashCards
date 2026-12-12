@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Squidley Flash Cards</title>
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ff7a18">
+<meta name="app-version" content="2.0.0">
+<meta name="version-url" content="https://raw.githubusercontent.com/glaciercold101/Browney/main/version.json">
 <link rel="icon" href="./icons/logo.png">
 <link rel="apple-touch-icon" href="./icons/logo.png">
+<link rel="manifest" href="./manifest.json">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--page:#eef0f7;--bg:#fff;--card:#f3f4fa;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;
@@ -83,6 +86,9 @@ background:linear-gradient(135deg,transparent 52%,var(--muted) 52% 60%,transpare
 header{cursor:grab;touch-action:none;user-select:none}header:active{cursor:grabbing}
 #logo{width:30px;height:30px;border-radius:8px;object-fit:cover}
 #net{width:8px;height:8px;border-radius:50%}
+#watermark{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:50;opacity:.07}
+#watermark img{max-width:min(70vw,520px);max-height:70vh;object-fit:contain}
+#appVer{font-size:10px;font-weight:700;color:var(--muted);white-space:nowrap;padding:2px 7px;border:1px solid var(--line);border-radius:99px}
 .dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;padding:8px 14px 0}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--line);cursor:pointer}.dots i.on{background:var(--prim);transform:scale(1.5)}
 .set{display:flex;gap:6px;align-items:center;padding:0 14px 12px;flex-wrap:wrap}.set input[type=range]{flex:1;min-width:70px;accent-color:var(--prim)}
@@ -111,11 +117,12 @@ body{background-attachment:fixed}
 </style>
 </head>
 <body>
+<div id="watermark"><img id="watermarkImg" src="./icons/watermark.png" alt=""></div>
 <main class="app" id="app">
   <header id="head">
     <img id="logo" src="./icons/logo.png" alt="" onerror="this.style.display='none'">
     <h1 id="title" aria-label="Squidley Flash Cards"></h1>
-    <span id="net"></span><button id="inst" hidden>Install</button>
+    <span id="appVer">v2.0.0</span><span id="net"></span><button id="inst" hidden>Install</button>
     <button class="ghost" id="focusBtn" title="Focus mode (F)">Focus</button>
     <button class="ghost" id="themeBtn" title="Switch light or dark">Dark</button>
   </header>
@@ -446,6 +453,9 @@ let ip; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ip = 
 $('inst').onclick = () => { if (ip) ip.prompt(); $('inst').hidden = true; };
 const net = () => { $('net').style.background = navigator.onLine ? 'var(--c3)' : 'var(--c0)'; $('net').title = navigator.onLine ? 'Online' : 'Offline'; };
 addEventListener('online', net); addEventListener('offline', net); net();
+fetch('./version.json').then(r=>r.json()).then(j=>{if(j&&j.version){var v=$('appVer');if(v)v.textContent='v'+j.version;}}).catch(()=>{});
+fetch('https://raw.githubusercontent.com/glaciercold101/Browney/main/version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.version&&j.version!=='2.0.0'&&(!j.app||String(j.app).includes('Squidley'))){var v=$('appVer');if(v)v.textContent='v2.0.0 -> v'+j.version+' available';toast('Update available v'+j.version);}}).catch(()=>{});
+var wm=$('watermarkImg');if(wm){var wmTriedJpg=false;wm.onerror=function(){if(!wmTriedJpg){wmTriedJpg=true;wm.src='./icons/watermark.jpg';}else{var wmd=$('watermark');if(wmd)wmd.style.display='none';}};}if(wm.complete&&wm.naturalWidth===0){wm.onerror();}
 
 // ---- focus mode: just the card, hide the menus ----
 function setFocus(on, quiet) {
@@ -470,5 +480,6 @@ $('focusBtn').onclick = () => setFocus(!inFocus());
 })();
 })();
 </script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}</script>
 </body>
 </html>
